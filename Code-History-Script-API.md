@@ -17,8 +17,7 @@ interface Analyzer<T> {
 ```
 
 
-Input data
-==========
+### Input data
 ``data`` parameter is a list of objects corresponding to a line in csv file.
 There is no super-type for data objects. Fields can be accessed on objects using column names from csv file.
 Note that existing attributes are modifiable and new fields can be assigned: ``o.newAttribute = 123``.
@@ -31,16 +30,14 @@ If non of the above works, value is assumed to be a String.
 Note that Date and Time classes are located in ``codehistoryminer.publicapi.lang`` package. See their interfaces below.
 
 
-Transforming data
-=================
+### Transforming data
 Each object in input data represents a file change (saved during VCS grabbing).
 To make access to data more convenient, there is ``FileChange`` class which wraps data object adding some methods.
 Input data can be wrapped at once ``FileChange.wrap(data)`` or each object ``data.collect{ new FileChange(it) }``.
 See APIs section below for list of methods available in ``FileChange`` class.
 
 
-Output data
-===========
+### Output data
 Value returned by the script of ``Analyzer`` implementation will be displayed by the plugin.
 If output is ``Collection`` of ``Map``, ``FileChange`` or input data objects,
 the output will be converted into temporary csv file and opened in IDE.
@@ -49,8 +46,7 @@ Otherwise, output is displayed as popup messages using ``toString()`` method on 
 There are plans to include more types of output including visualizations.
 
 
-Context object
-==============
+### Context object
 There are several reasons to use ``Context`` object:
  - to log information from complex or long-running script, e.g. ``context.log("hello")``.
    Logs are written to IDE log file, see ``Main menu -> Help -> Show Log`` action.
@@ -58,8 +54,7 @@ There are several reasons to use ``Context`` object:
  - to report progress from long running scripts, e.g. ``context.progress.set(percentComplete)``
 
 
-Examples
-========
+### Examples
 The simplest script which shows popup message.
 ```groovy
 "Hello world"
@@ -93,8 +88,7 @@ data.groupBy{ it.author }
 ```
 
 
-APIs
-====
+### Script API classes
 
 ```groovy
 package codehistoryminer.publicapi.analysis
@@ -105,7 +99,7 @@ class Context {
 	void log(String message)
 }
 ```
-```
+```groovy
 package codehistoryminer.publicapi.lang
 
 class Progress {
