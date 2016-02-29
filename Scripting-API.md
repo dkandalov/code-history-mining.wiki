@@ -1,6 +1,6 @@
 Scripts are written in Groovy and can use any Groovy classes/methods
 (If you are not familiar with Groovy,
-[Language Specification](http://www.groovy-lang.org/documentation.html#languagespecification)
+[Language Specification](http://www.groovy-lang.org/documentation.html#languagespecification) and
 [Working with collections](http://groovy-lang.org/groovy-dev-kit.html#_working_with_collections)
 can be particularly useful.)
 
@@ -15,9 +15,6 @@ interface Analyzer<T> {
 	T analyze(List data, Context context)
 }
 ```
-
-TODO liveplugin api
-TODO chm.publicapi package
 
 
 Input data
@@ -41,8 +38,6 @@ To make access to data more convenient, there is ``FileChange`` class which wrap
 Input data can be wrapped at once ``FileChange.wrap(data)`` or each object ``data.collect{ new FileChange(it) }``.
 See APIs section below for list of methods available in ``FileChange`` class.
 
-TODO CollectionUtil
-
 
 Output data
 ===========
@@ -56,29 +51,68 @@ There are plans to include more types of output including visualizations.
 
 Context object
 ==============
-
+There are several reasons to use ``Context`` object:
+ - to log information from complex or long-running script, e.g. ``context.log("hello")``.
+   Logs are written to IDE log file, see ``Main menu -> Help -> Show Log`` action.
+ - to cancel long-running scripts, e.g. ``context.throwIfCancelled()``,
+ - to report progress from long running scripts, e.g. ``context.progress.set(percentComplete)``
 
 
 Examples
 ========
+The simplest script which shows popup message.
+```groovy
+"Hello world"
+```
+
+Show the amount of rows in input data.
+```groovy
+data.size()
+```
+
+Filter data by author.
+```groovy
+data.findAll{
+	it.author == "Kent Beck"
+}
+```
+
+Wrap data as ``FileChange`` object and filter by file type
+```groovy
+import codehistoryminer.publicapi.analysis.filechange.FileChange
+
+data.collect{ FileChange.wrap(it) }
+    .findAll{ it.fileExtension() == "txt" }
+```
+
+Find number of file modifications by author.
+```groovy
+data.groupBy{ it.author }
+	.collect{ [author: it.key, fileModificationCount: it.value.size()] }
+	.sort{ -it.fileModificationCount }
+```
 
 
 APIs
 ====
 
 ```groovy
+package codehistoryminer.publicapi.analysis
+
 class Context {
-	final Cancelled cancelled
 	final Progress progress = new Progress(100)
-
-	void log(String message) {...}
+	void throwIfCancelled()
+	void log(String message)
 }
+```
+```
+package codehistoryminer.publicapi.lang
 
-public class Progress {
-    public Progress setTotal(long total)
-    public Progress set(long value)
-    public Progress add(long value)
-    public Progress complete()
+class Progress {
+    void setTotal(long total)
+    void set(long value)
+    void add(long value)
+    void complete()
 }
 ```
 
@@ -88,7 +122,7 @@ package codehistoryminer.publicapi.analysis.filechange
 class FileChange implements DataWrapper, Cloneable {
 	static FileChange wrap(data)
 	static Collection<FileChange> wrap(Collection collection)
-	static List<FileChange> useLatestNameForMovedFiles(List<FileChange> events, Context context = Context.none)
+	FileChange(data)
 
 	ChangeType getFileChangeType()
 	void setFileChangeType(ChangeType changeType)
@@ -101,7 +135,10 @@ class FileChange implements DataWrapper, Cloneable {
 
 	@Override getData()
 	@Override FileChange clone()
+
+	static List<FileChange> useLatestNameForMovedFiles(List<FileChange> events, Context context = Context.none)
 }
+
 enum ChangeType {
 	ADDED,
 	MODIFIED,
@@ -114,92 +151,85 @@ enum ChangeType {
 ```java
 package codehistoryminer.publicapi.lang;
 
-public class Date implements Comparable<Date> {
-    public static Date today()
-    public static Date today(TimeZone timeZone)
-    public Date(Time time)
-    public Date(java.util.Date javaDate)
-    public Date(java.util.Date javaDate, TimeZone timeZone)
-    public static Date zero()
-    public static Date zero(TimeZone timeZone)
+class Date implements Comparable<Date> {
+    Date(Time time)
+    Date(java.util.Date javaDate, TimeZone timeZone = TimeZone.getDefault())
+    static Date today(TimeZone timeZone = TimeZone.getDefault())
+    static Date zero(TimeZone timeZone = TimeZone.getDefault())
 
-    public Date withTimeZone(TimeZone timeZone)
-    public TimeZone timeZone()
-    public java.util.Date javaDate()
+    TimeZone timeZone()
+    Date withTimeZone(TimeZone timeZone)
+    java.util.Date javaDate()
 
-    public boolean after(Date that)
-    public boolean afterOrEqual(Date that)
-    public boolean before(Date that)
-    public boolean beforeOrEqual(Date that)
+    boolean after(Date that)
+    boolean afterOrEqual(Date that)
+    boolean before(Date that)
+    boolean beforeOrEqual(Date that)
 
-    public Date shiftDays(int value)
-    public Date shift(int value, int calendarField)
-    public long distance(Date that)
+    Date shiftDays(int value)
+    Date shift(int value, int calendarField)
+    long distance(Date date)
 
-    public String format(Formatter formatter)
+    String format(Formatter formatter)
 
-    @Override public int compareTo(@NotNull Date that)
-    @Override public boolean equals(Object o)
-    @Override public int hashCode()
+    @Override int compareTo(@NotNull Date that)
+    @Override boolean equals(Object o)
+    @Override int hashCode()
 
-    public static class Formatter {
-        public static final Formatter ddMMyyyy = new Formatter("ddMMyyyy");
-        public static final Formatter dd_MM_yyyy = new Formatter("dd/MM/yyyy");
-        public static final Formatter d__MMM__yyyy = new Formatter("d MMM yyyy");
-        public static final Formatter dd__MMM__yyyy = new Formatter("dd MMM yyyy");
-        public static final Formatter ISO1806 = new Formatter("yyyy-MM-dd'T'HH:mm:ssZ");
+    static class Formatter {
+        static final Formatter ddMMyyyy = new Formatter("ddMMyyyy");
+        static final Formatter dd_MM_yyyy = new Formatter("dd/MM/yyyy");
+        static final Formatter d__MMM__yyyy = new Formatter("d MMM yyyy");
+        static final Formatter dd__MMM__yyyy = new Formatter("dd MMM yyyy");
+        static final Formatter ISO1806 = new Formatter("yyyy-MM-dd'T'HH:mm:ssZ");
 	}
 }
 ```
 
 ```java
-public class Time implements Comparable<Time> {
-    private final java.util.Date javaDate;
-    private final TimeZone timeZone;
+package codehistoryminer.publicapi.lang;
 
-    public Time(java.util.Date javaDate)
-    public Time(java.util.Date javaDate, TimeZone timeZone)
-	public static Time now()
-    public static Time now(TimeZone timeZone)
-    public static Time zero()
-    public static Time zero(TimeZone timeZone)
-    public TimeZone timeZone()
-    public Time withTimeZone(TimeZone timeZone)
+class Time implements Comparable<Time> {
+    Time(java.util.Date javaDate, TimeZone timeZone = TimeZone.getDefault())
+    static Time now(TimeZone timeZone = TimeZone.getDefault())
+    static Time zero(TimeZone timeZone = TimeZone.getDefault())
+    Time withTimeZone(TimeZone timeZone)
 
-    public Date toDate()
-    public long millis()
-    public java.util.Date javaDate()
+    TimeZone timeZone()
+    long millis()
+    java.util.Date javaDate()
+    Date toDate()
 
-    public Time floorToDay()
-    public Time floorToWeek()
-    public Time floorToMonth()
-    public Time floorTo(Interval interval)
-    public Time shift(int value, int calendarField)
+    Time floorToDay()
+    Time floorToWeek()
+    Time floorToMonth()
+    Time floorTo(Interval interval)
+    Time shift(int value, int calendarField)
 
-    public int get(int calendarField)
-    public int dayOfWeek()
-    public int hour()
-    public int minute()
-  	public Collection<Time> timeRange(Time toTime, Time.Interval interval)
+    int get(int calendarField)
+    int dayOfWeek()
+    int hour()
+    int minute()
+  	Collection<Time> timeRange(Time toTime, Time.Interval interval)
 
-    public boolean after(Time time)
-    public boolean before(Time time)
-    public boolean beforeOrEqual(Time that)
-    public boolean afterOrEqual(Time time)
+    boolean after(Time time)
+    boolean before(Time time)
+    boolean beforeOrEqual(Time that)
+    boolean afterOrEqual(Time time)
 
-    public String format(Formatter formatter)
+    String format(Formatter formatter)
 
-	@Override public int compareTo(@NotNull Time that)
-    @Override public String toString()
-    @Override public boolean equals(Object o)
-    @Override public int hashCode()
+	@Override int compareTo(@NotNull Time that)
+    @Override String toString()
+    @Override boolean equals(Object o)
+    @Override int hashCode()
 
-    public static class Formatter {
-        public static final Formatter dd_MM_yyyy = new Formatter("dd/MM/yyyy");
-        public static final Formatter kkmm_dd_MM_yyyy = new Formatter("kk:mm dd/MM/yyyy");
-        public static final Formatter kkmmss_dd_MM_yyyy = new Formatter("kk:mm:ss dd/MM/yyyy");
-        public static final Formatter kkmmsss_dd_MM_yyyy = new Formatter("kk:mm:ss.SSS dd/MM/yyyy");
-        public static final Formatter yyyy_MM_dd_HHmmss_Z = new Formatter("yyyy-MM-dd HH:mm:ss Z");
-        public static final Formatter ISO1806 = new Formatter("yyyy-MM-dd'T'HH:mm:ssZ");
+    static class Formatter {
+        static final Formatter dd_MM_yyyy = new Formatter("dd/MM/yyyy");
+        static final Formatter kkmm_dd_MM_yyyy = new Formatter("kk:mm dd/MM/yyyy");
+        static final Formatter kkmmss_dd_MM_yyyy = new Formatter("kk:mm:ss dd/MM/yyyy");
+        static final Formatter kkmmsss_dd_MM_yyyy = new Formatter("kk:mm:ss.SSS dd/MM/yyyy");
+        static final Formatter yyyy_MM_dd_HHmmss_Z = new Formatter("yyyy-MM-dd HH:mm:ss Z");
+        static final Formatter ISO1806 = new Formatter("yyyy-MM-dd'T'HH:mm:ssZ");
     }
 ```
